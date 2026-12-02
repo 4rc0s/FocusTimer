@@ -50,6 +50,11 @@
       <default>true</default>
       <summary>Pause Pomodoro when screen is locked</summary>
     </key>
+    <key name="prevent-sleep" type="b">
+      <default>true</default>
+      <summary>Prevent sleep while the timer is running</summary>
+      <description>Inhibit automatic (idle) suspend while a Pomodoro or break is running. The screen can still dim and lock, and closing the lid still suspends.</description>
+    </key>
     <key name="expiry-timeout" type="u">
       <default>3600</default>
       <range min="1" max="86400"/>

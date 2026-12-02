@@ -201,6 +201,7 @@ namespace Ft
         private Ft.SessionDBusService?      session_dbus_service;
         private uint                        session_dbus_service_id;
         private uint                        service_hold_id = 0U;
+        private uint                        suspend_inhibit_cookie = 0U;
         private GLib.VariantDict?           command_line_options = null;
         private bool                        preferences_requested = false;
         private bool                        _ready = false;
@@ -764,6 +765,42 @@ namespace Ft
         }
 
         /**
+         * Keep the system from suspending on idle while the timer is running.
+         *
+         * Only SUSPEND is inhibited, not IDLE: the screen still dims, blanks and locks.
+         * A lid close is handled by logind, which ignores inhibitors by default.
+         */
+        private void update_suspend_inhibitor ()
+        {
+            var inhibit_suspend = this.timer != null &&
+                                  this.timer.is_running () &&
+                                  this.settings != null &&
+                                  this.settings.get_boolean ("prevent-sleep");
+            var is_suspend_inhibited = this.suspend_inhibit_cookie != 0U;
+
+            if (inhibit_suspend == is_suspend_inhibited) {
+                return;
+            }
+
+            if (inhibit_suspend) {
+                // translators: reason for inhibiting the system from suspending
+                this.suspend_inhibit_cookie = this.inhibit (null,
+                                                            Gtk.ApplicationInhibitFlags.SUSPEND,
+                                                            _("Timer is running"));
+            }
+            else {
+                this.uninhibit (this.suspend_inhibit_cookie);
+                this.suspend_inhibit_cookie = 0U;
+            }
+        }
+
+        private void on_timer_state_changed (Ft.TimerState current_state,
+                                             Ft.TimerState previous_state)
+        {
+            this.update_suspend_inhibitor ();
+        }
+
+        /**
          * Emitted on the primary instance immediately after registration.
          */
         public override void startup ()
@@ -804,6 +841,7 @@ namespace Ft
             this.update_color_scheme ();
 
             this.settings.changed.connect (this.on_settings_changed);
+            this.timer.state_changed.connect (this.on_timer_state_changed);
             this.event_bus.event.connect (this.on_event);
 
             this.session_manager.restore.begin (
@@ -1062,6 +1100,13 @@ namespace Ft
                 this.save_idle_id = 0;
             }
 
+            if (this.suspend_inhibit_cookie != 0U) {
+                this.uninhibit (this.suspend_inhibit_cookie);
+                this.suspend_inhibit_cookie = 0U;
+            }
+
+            this.timer.state_changed.disconnect (this.on_timer_state_changed);
+
             this.settings.changed.disconnect (this.on_settings_changed);
             this.event_bus.event.disconnect (this.on_event);
             this.keyboard_manager.shortcut_activated.disconnect (this.on_shortcut_activated);
@@ -1219,6 +1264,10 @@ namespace Ft
             {
                 case "color-scheme":
                     this.update_color_scheme ();
+                    break;
+
+                case "prevent-sleep":
+                    this.update_suspend_inhibitor ();
                     break;
             }
         }
