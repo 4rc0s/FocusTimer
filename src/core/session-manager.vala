@@ -42,7 +42,7 @@ namespace Ft
                 this.timer_resolve_state_id = this._timer.resolve_state.connect (this.on_timer_resolve_state);
                 this.timer_state_changed_id = this._timer.state_changed.connect (this.on_timer_state_changed);
                 this.timer_finished_id = this._timer.finished.connect (this.on_timer_finished);
-                this.timer_suspending_id = this._timer.suspended.connect (this.on_timer_suspending);
+                this.timer_suspending_id = this._timer.suspending.connect (this.on_timer_suspending);
                 this.timer_suspended_id = this._timer.suspended.connect (this.on_timer_suspended);
             }
         }
